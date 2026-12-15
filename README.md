@@ -1,4 +1,4 @@
-# DRV-I2C-i2c-cam 0.2.0 - cameras of the Lenovo Miix 510-12ISK on ArcaOS
+# DRV-I2C-i2c-cam 0.2.1 - cameras of the Lenovo Miix 510-12ISK on ArcaOS
 
 A small driver and a Presentation Manager program that show the **front and rear camera** of the Lenovo Miix 510-12ISK
 (Skylake-LP) on ArcaOS, take snapshots and focus the rear camera.
@@ -67,6 +67,13 @@ memory by DMA.  `I2CCAM.SYS` is a small driver that maps the few register window
 registers, owns one block of memory for the DMA and builds all DMA structures itself, so a program cannot point the
 receiver at other memory.  The program does everything else: sensor set-up, the receiver set-up, frame handling, the
 picture processing (demosaic, white balance, tone curve), auto exposure and auto focus.
+
+## A note on I2C transfers
+
+The I2C controller ends a transfer when its command queue runs empty, so all the commands of one transfer must reach it without gaps.
+`I2CCAM.SYS` 0x0101 has `CC_FN_WRCMDS` for that: one call that writes all commands with interrupts off and no read-back (the same fix
+as in `DRV-I2C-i2c-sensors`, where reads were cut short while the machine was busy).  `camcap.c` uses it for every sensor and lens-motor
+transfer; a write that is cut short would otherwise leave a sensor register wrong without any error.
 
 ## Limits
 

@@ -147,6 +147,33 @@ _mm_wr32:
         pop     bp
         ret
 
+; void mm_push_cmds(USHORT sel, ULONG far *cmds, USHORT n): n 32-bit writes to IC_DATA_CMD (offset 0x10) of the window, one after the
+; other with interrupts switched off, NO read-back (reading IC_DATA_CMD would remove a received byte).  Command bits only (& 0x7FF).
+global _mm_push_cmds
+_mm_push_cmds:
+        push    bp
+        mov     bp, sp
+        push    es
+        push    ds
+        push    si
+        pushf
+        mov     ax, [bp+4]
+        mov     es, ax
+        lds     si, [bp+6]
+        mov     cx, [bp+10]
+        cli
+.next:
+        lodsd
+        and     eax, 0x000007FF
+        mov     [es:0x10], eax
+        loop    .next
+        popf
+        pop     si
+        pop     ds
+        pop     es
+        pop     bp
+        ret
+
 ; USHORT mm_dh_alloc_phys(ULONG size, USHORT type, ULONG *phys)       AllocPhys (18h)
 ;   AX:BX = size, DH = 0 above 1 MB / 1 below 1 MB.  Returns 0 and *phys = AX:BX on success.
 global _mm_dh_alloc_phys

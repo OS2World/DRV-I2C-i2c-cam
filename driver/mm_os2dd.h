@@ -58,6 +58,7 @@ extern USHORT __cdecl mm_dh_alloc_phys(ULONG size, USHORT type, ULONG *phys);   
 extern void   __cdecl mm_save_message(void *table);
 extern ULONG  __cdecl mm_rd32(USHORT sel, USHORT off);
 extern void   __cdecl mm_wr32(USHORT sel, USHORT off, ULONG val);
+extern void   __cdecl mm_push_cmds(USHORT sel, ULONG FAR *cmds, USHORT n);   /* n writes to IC_DATA_CMD, interrupts off, no read-back */
 extern USHORT __cdecl mm_code_end(void);
 extern USHORT __cdecl mm_data_end(void);
 

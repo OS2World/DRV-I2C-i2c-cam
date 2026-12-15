@@ -24,6 +24,9 @@
                                     builds the DMA structures + fill pattern in the capture area; out: val = FBPT page frame */
 #define CC_FN_CAPREAD 6          /* in: val = byte offset into the capture area, off = length (<= 0x8000); data packet = output */
 #define CC_FN_CAPARM  7          /* in: val = FBPT slot 0..31: clear its byte count and set VALID|IOC|IOS again (re-arm after reading) */
+#define CC_FN_WRCMDS  8          /* (version 0x0101+)  in: parameter off = n (1..16); the DATA packet = n ULONGs: command words for IC_DATA_CMD of
+                                    I2C2, written one after the other with interrupts off and no read-back, so the commands of a transfer
+                                    reach the controller without gaps (it ends a transfer when its command queue runs empty) */
 
 /* Capture area: ONE contiguous physical block allocated by the driver at boot (AllocPhys).  The CIO2 can be pointed at
  * nothing else (the driver only accepts the DMA register values computed from this block).
@@ -55,7 +58,7 @@
 #define CC_WIN_VTD0   6          /* VT-d DRHD #0 registers 0xFED90000 (GPU only), READ-ONLY */
 
 #define CC_MAGIC      0x314D4143UL      /* "CAM1" */
-#define CC_VERSION    0x0100
+#define CC_VERSION    0x0101
 
 #pragma pack(push, 1)
 typedef struct {

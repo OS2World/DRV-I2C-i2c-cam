@@ -221,19 +221,41 @@ static int padSet(int pad, int level)
 }
 
 /* ---- sensor ---- */
+/* The controller ends a transfer when its command queue runs empty, so all the commands of a transfer must reach it without gaps
+ * (a read cut short returns fewer bytes; a WRITE cut short would silently leave the sensor register wrong).  I2CCAM$ 0x0101 and later
+ * takes them in one driver call with interrupts off (CC_FN_WRCMDS); with an older driver every command is one slow call. */
+static int pushCmds(const ULONG *c, int n)
+{
+    int i;
+
+    if (n < 1 || n > 16) return -4;
+    if (g_drvver >= 0x0101) {
+        ULONG pl, dl;
+        CC_REQ pq;
+
+        pq.win = CC_WIN_I2C; pq.off = (USHORT)n; pq.val = 0;
+        pl = sizeof pq; dl = (ULONG)n * 4UL;
+        return DosDevIOCtl(hMM, CC_CATEGORY, CC_FN_WRCMDS, &pq, sizeof pq, &pl, (PVOID)c, dl, &dl) ? -5 : 0;
+    }
+    for (i = 0; i < n; i++) iw(IC_DATA_CMD, c[i]);
+    return 0;
+}
+
 static int sensorRead(int addr, USHORT reg, int n, UCHAR *buf)
 {
     int t, i;
+    ULONG cmds[16];
 
     iw(IC_ENABLE, 0);
     if (waitDisabled()) return -1;
     iw(IC_TAR, (ULONG)addr);
     iw(IC_ENABLE, 1);
     (void)ir(IC_CLR_TXABRT);
-    iw(IC_DATA_CMD, (ULONG)(reg >> 8));
-    iw(IC_DATA_CMD, (ULONG)(reg & 0xFF));
+    cmds[0] = (ULONG)(reg >> 8);
+    cmds[1] = (ULONG)(reg & 0xFF);
     for (i = 0; i < n; i++)
-        iw(IC_DATA_CMD, 0x100UL | (i == 0 ? 0x400UL : 0) | (i == n - 1 ? 0x200UL : 0));
+        cmds[2 + i] = 0x100UL | (i == 0 ? 0x400UL : 0) | (i == n - 1 ? 0x200UL : 0);
+    if (pushCmds(cmds, n + 2)) return -4;
     for (t = 0; t < 100; t++) {
         if (ir(IC_RAW_INTR) & 0x40) { (void)ir(IC_CLR_TXABRT); return -2; }
         if (ir(IC_RXFLR) >= (ULONG)n) break;
@@ -247,16 +269,18 @@ static int sensorRead(int addr, USHORT reg, int n, UCHAR *buf)
 static int sensorWrite(int addr, USHORT reg, const UCHAR *buf, int n)
 {
     int t, i;
+    ULONG cmds[16];
 
     iw(IC_ENABLE, 0);
     if (waitDisabled()) return -1;
     iw(IC_TAR, (ULONG)addr);
     iw(IC_ENABLE, 1);
     (void)ir(IC_CLR_TXABRT);
-    iw(IC_DATA_CMD, (ULONG)(reg >> 8));
-    iw(IC_DATA_CMD, (ULONG)(reg & 0xFF));
+    cmds[0] = (ULONG)(reg >> 8);
+    cmds[1] = (ULONG)(reg & 0xFF);
     for (i = 0; i < n; i++)
-        iw(IC_DATA_CMD, (ULONG)buf[i] | (i == n - 1 ? 0x200UL : 0));
+        cmds[2 + i] = (ULONG)buf[i] | (i == n - 1 ? 0x200UL : 0);
+    if (pushCmds(cmds, n + 2)) return -4;
     for (t = 0; t < 100; t++) {
         if (ir(IC_RAW_INTR) & 0x40) { (void)ir(IC_CLR_TXABRT); return -2; }
         if ((ir(IC_STATUS) & 5) == 4) return 0;
@@ -285,6 +309,7 @@ static int  g_vcmForce;                                 /* debugging: write the 
 static int rawWrite(int addr, const UCHAR *buf, int n)
 {
     int t, i;
+    ULONG cmds[16];
 
     iw(IC_ENABLE, 0);
     if (waitDisabled()) return -1;
@@ -292,7 +317,8 @@ static int rawWrite(int addr, const UCHAR *buf, int n)
     iw(IC_ENABLE, 1);
     (void)ir(IC_CLR_TXABRT);
     for (i = 0; i < n; i++)
-        iw(IC_DATA_CMD, (ULONG)buf[i] | (i == n - 1 ? 0x200UL : 0));
+        cmds[i] = (ULONG)buf[i] | (i == n - 1 ? 0x200UL : 0);
+    if (pushCmds(cmds, n)) return -4;
     for (t = 0; t < 100; t++) {
         if (ir(IC_RAW_INTR) & 0x40) { (void)ir(IC_CLR_TXABRT); return -2; }
         if ((ir(IC_STATUS) & 5) == 4) return 0;
@@ -304,14 +330,16 @@ static int rawWrite(int addr, const UCHAR *buf, int n)
 static int rawRead1(int addr, UCHAR reg, UCHAR *out)
 {
     int t;
+    ULONG cmds[2];
 
     iw(IC_ENABLE, 0);
     if (waitDisabled()) return -1;
     iw(IC_TAR, (ULONG)addr);
     iw(IC_ENABLE, 1);
     (void)ir(IC_CLR_TXABRT);
-    iw(IC_DATA_CMD, (ULONG)reg);
-    iw(IC_DATA_CMD, 0x100UL | 0x400UL | 0x200UL);
+    cmds[0] = (ULONG)reg;
+    cmds[1] = 0x100UL | 0x400UL | 0x200UL;
+    if (pushCmds(cmds, 2)) return -4;
     for (t = 0; t < 100; t++) {
         if (ir(IC_RAW_INTR) & 0x40) { (void)ir(IC_CLR_TXABRT); return -2; }
         if (ir(IC_RXFLR) >= 1) break;
@@ -697,7 +725,7 @@ int cam_open(void)
     if (rc || q.val != CC_MAGIC) { seterr("I2CCAM$ does not answer (rc %lu)", rc); DosClose(hMM); hMM = 0; return -1; }
     g_drvver = q.off;
     geomUpdate();
-    if (q.off < CC_VERSION) { seterr("I2CCAM$ is too old (version 0x%04X, need 0x%04X)", q.off, CC_VERSION); DosClose(hMM); hMM = 0; return -1; }
+    if (q.off < 0x0100) { seterr("I2CCAM$ is too old (version 0x%04X, need 0x0100)", q.off); DosClose(hMM); hMM = 0; return -1; }
     if (capIo(CC_FN_CAPINFO, 0, 0, NULL, 0, &cp, &cpg) || !cp || cpg < 5 + 2 * 151) {
         seterr("I2CCAM$ has no capture ring of at least 2 frames (%u pages)", cpg);
         DosClose(hMM); hMM = 0; return -1;

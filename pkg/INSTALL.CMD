@@ -21,7 +21,7 @@ if stream(here'\bin\I2CCAM.SYS', 'C', 'QUERY EXISTS') = '' then do
    exit 1
 end
 
-say 'I2C-CAM 0.2.0 - Lenovo Miix 510-12ISK cameras'
+say 'I2C-CAM 0.2.1 - Lenovo Miix 510-12ISK cameras'
 say 'The driver is for the Lenovo Miix 510-12ISK ONLY - it does not check the machine type.'
 say ''
 say 'This will'

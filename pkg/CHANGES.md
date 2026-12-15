@@ -1,5 +1,12 @@
 # Changes
 
+## 0.2.1 (2026-12-14)
+
+* `I2CCAM.SYS` 0x0101: new IOCtl `CC_FN_WRCMDS` writes all commands of an I2C transfer to the controller in one call, interrupts off, no
+  read-back.  `camcap.c` uses it for all sensor register reads / writes and for the lens motor (with an older driver it falls back to one
+  call per command).  Same fix as for the accelerometer in DRV-I2C-i2c-sensors 0.1.1: a transfer whose commands arrive with gaps is
+  ended early by the controller; for a register write that means a silently wrong sensor setting.
+
 ## 0.2.0 (2026-12-14) - first release of DRV-I2C-i2c-cam
 
 The camera work of the MIIX-CAMERA experiment (0.1.0 / 0.1.1), moved into its own project and renamed so that the driver can grow to

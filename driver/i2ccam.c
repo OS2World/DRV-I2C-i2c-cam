@@ -299,6 +299,12 @@ static USHORT mm_ioctl(RP_GENIOCTL FAR *rp)
       if (w == CC_WIN_CIO2 && o == 0x1508)
          g_armed = (q->val != 0);
       return 0;
+   case CC_FN_WRCMDS:                           /* off = number of command words (1..16); data packet = the words */
+      if (!g_ready || o < 1 || o > 16 || rp->DataLen < (USHORT)(o * 4) ||
+          mm_dh_verify(SELECTOROF(rp->DataPacket), (USHORT)(o * 4), OFFSETOF(rp->DataPacket), VERIFY_READWRITE))
+         return STERR | ERROR_I24_GEN_FAILURE;
+      mm_push_cmds(g_sel[CC_WIN_I2C], (ULONG FAR *)rp->DataPacket, o);
+      return 0;
    case CC_FN_CAPINFO:
       q->val = g_cap_phys;
       q->off = (USHORT)(g_cap_bytes >> 12);

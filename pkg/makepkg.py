@@ -1,7 +1,7 @@
 r"""makepkg.py - assembles release\DRV-I2C-i2c-cam-<version>\ and the zip from this project (run on the PC: python -I makepkg.py)."""
 import os, shutil, zipfile
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(HERE)
 OUT = os.path.join(PROJ, "release")
