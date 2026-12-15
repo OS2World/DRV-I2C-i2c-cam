@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-only
+format os2 dll
+name I2CCAM.SYS
+option quiet,map=I2CCAM.map,verbose,caseexact,eliminate,nodefaultlibs
+option description '@#I2CCAM:0.1.0#@##1## 14 Dec 2026 12:00:00     ARCAOS-DEV::en:US:0:::@@I2CCAM$ physical window and capture driver for the cameras of the Lenovo Miix 510'
+segment class 'CODE' iopl
+file mm_hdr.obj
+file mm_lib.obj
+file i2ccam.obj
+file mm_end.obj

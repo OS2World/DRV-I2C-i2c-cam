@@ -1,0 +1,12 @@
+# build products (the releases are published as zip files, not committed)
+bin/
+release/
+work/
+*.obj
+*.map
+*.log
+*.out
+*.exe
+*.dll
+*.sys
+*.bmp
