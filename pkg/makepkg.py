@@ -32,7 +32,8 @@ for d in ("driver", "app", "isp", "probe"):
         if os.path.isfile(p) and not f.lower().endswith((".sys", ".obj", ".map", ".log", ".exe", ".dll", ".out", ".bmp")):
             put(p, os.path.join(S, d, f), crlf=f.lower().endswith(".cmd"))
 bat = open(os.path.join(PROJ, "BUILD-ALL.CMD"), "rb").read().decode().replace("\r\n", "\n")
-bat = bat.replace('if "%OUT%" == "" set OUT=%CD%\\bin', 'if "%OUT%" == "" set OUT=%CD%\\..\\bin')
+# in the package the script sits in src\, so the results go to the bin directory next to it
+bat = bat.replace("..\\bin\\", "..\\..\\bin\\").replace("if not exist bin mkdir bin", "if not exist ..\\bin mkdir ..\\bin").replace("dir bin", "dir ..\\bin")
 open(os.path.join(S, "BUILD-ALL.CMD"), "wb").write(bat.replace("\n", "\r\n").encode())
 put(os.path.join(HERE, "BUILD.md"), os.path.join(S, "BUILD.md"), crlf=False)
 D = os.path.join(ROOT, "doc")
